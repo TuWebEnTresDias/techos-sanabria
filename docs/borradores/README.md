@@ -32,3 +32,10 @@ Preparadas el 30/10/2026. La guía 03 se publicó el 06/11/2026 y la guía 04 se
 ## Revisión prevista
 
 Antes de publicar, validar metadatos, canonical, JSON-LD, enlaces, WhatsApp, menú y vista móvil/escritorio con herramientas disponibles. Diferenciar validación estática del sitio realmente servido; un cambio en el repo no prueba que el despliegue haya terminado.
+
+## Guías 05 y 06
+
+| Guía | Tema | Archivo | Estado |
+|---|---|---|---|
+| 05 | Antes de impermeabilizar un techo: qué conviene preguntar | [HTML](../../blogs/antes-de-impermeabilizar-un-techo/index.html) | Publicada el 20/11/2026 |
+| 06 | Canaletas y bajadas: cómo reconocer señales de desborde | [HTML](../../blogs/canaletas-bajadas-senales-desborde/index.html) | Publicada el 25/11/2026 |
