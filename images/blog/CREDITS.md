@@ -53,3 +53,7 @@ Descargadas el 22 de octubre de 2026. Fotografías ilustrativas: no representan 
 ## Guía 05 · Impermeabilización
 
 - `impermeabilizacion-cubierta.webp` y `impermeabilizacion-desague.webp`: imágenes ilustrativas generadas para esta guía, convertidas a WebP. No representan trabajos de Techos Sanabria.
+
+## Guía 10 · Reparación o renovación de techos de chapa
+
+- `blogs/techos-chapa-reparar-o-reemplazar/portada.webp`: imagen original generada con fines ilustrativos; no representa trabajos de Techos Sanabria. WebP 1440 × 810.
