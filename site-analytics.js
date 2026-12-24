@@ -1,4 +1,4 @@
-/* TuWebEn3Dias · consent-gated PostHog conversions */
+/* TuWebEn3Dias · consent-gated PostHog conversions + privacy-safe replay */
 (() => {
   if (window.SiteConversions) return;
   const site = 'techos-sanabria.com';
@@ -6,7 +6,7 @@
   const TOKEN = 'phc_zRJZ5SvArTjrYcxxgLg35xTBeTofkA6DnmJoE6SXfPQV';
   const allowedPaths = new Set(["/blogs/antecedentes-reparaciones-techo/","/blogs/antes-de-impermeabilizar-un-techo/","/blogs/canaletas-bajadas-senales-desborde/","/blogs/humedad-en-paredes-que-observar/","/blogs/","/blogs/que-enviar-para-consultar-por-una-filtracion/","/blogs/registrar-patron-mancha-humedad/","/blogs/revision-profesional-del-techo/","/blogs/senales-de-filtracion-en-el-techo/","/blogs/viento-fuerte-techo-observar-desde-suelo/","/"]);
   const hosts = new Set([site, 'www.' + site]);
-  const storageKey = 'tw3-analytics-consent-v1';
+  const storageKey = 'tw3-analytics-consent-v2';
   const allowedLocations = new Set(['hero', 'header', 'floating', 'services', 'contact', 'footer', 'blog', 'other']);
   const allowedWhatsApp = new Set(['wa.me', 'api.whatsapp.com', 'web.whatsapp.com']);
   const methods = new Set(['whatsapp_handoff', 'backend_success']);
@@ -15,15 +15,54 @@
   let panel, preference;
   const isLive = location.protocol === 'https:' && hosts.has(location.hostname);
   if (isLive) {
-    try { const saved = localStorage.getItem(storageKey); if (saved === 'yes' || saved === 'no') consent = saved; } catch (_) {}
+    try { const saved = localStorage.getItem(storageKey); if (saved === 'yes' || saved === 'no') consent = saved; else if (localStorage.getItem('tw3-analytics-consent-v1') === 'no') consent = 'no'; } catch (_) {}
     if (navigator.globalPrivacyControl === true) consent = 'no';
   }
   function pagePath() {
     const path = location.pathname.replace(/\/index\.html$/, '/');
     return allowedPaths.has(path) ? path : '/';
   }
+  // Replay is restricted to known public paths; query strings are never part of replay.
+  // Links containing visitor identifiers cannot start recording even after consent.
+  function replaySafeLocation() {
+    const path = location.pathname.replace(/\/index\.html$/, '/');
+    return allowedPaths.has(path) && !location.search &&
+      (!location.hash || /^#[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(location.hash));
+  }
+  function redactText(text) {
+    return String(text).replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[oculto]')
+      .replace(/(?:\+?\d[\d\s().-]{6,}\d)/g, '[oculto]');
+  }
+  function maskAttribute(name, value, node) {
+    const n = name.toLowerCase();
+    if (n === 'value' || n.startsWith('data-') || n.startsWith('on') || n === 'action' || n === 'formaction' || n === 'srcdoc') return '[oculto]';
+    if (n === 'href' || n === 'src' || n === 'poster' || n === 'cite' || n === 'ping') {
+      try {
+        const u = new URL(value, location.href);
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') return '[oculto]';
+        if (allowedWhatsApp.has(u.hostname) || u.username || u.password) return '[oculto]';
+        return u.origin + u.pathname;
+      } catch (_) { return '[oculto]'; }
+    }
+    if (n === 'srcset') return '[oculto]';
+    if (['class','id','style','type','role','width','height','tabindex'].includes(n)) return value;
+    return redactText(value);
+  }
   function sanitizeEvent(event) {
-    if (consent !== 'yes' || !event || !['$pageview', 'whatsapp_clicked', 'form_submitted'].includes(event.event)) return null;
+    if (consent !== 'yes' || !event) return null;
+    // The SDK transports already-masked rrweb payloads separately (`$snapshot`) via /s/.
+    // Retain the opaque recording payload when handed to this hook, but never include extra analytics metadata.
+    if (event.event === '$snapshot') {
+      if (!replaySafeLocation()) return null;
+      const p = event.properties || {};
+      const safe = {};
+      for (const k of ['distinct_id','$session_id','$window_id','$device_id','$insert_id','$lib','$lib_version','$snapshot_data','$snapshot_items','$snapshot_source','$snapshot_bytes','$snapshot_count','$snapshot_event_count','$snapshot_schema_version']) {
+        if (Object.hasOwn(p,k)) safe[k] = p[k];
+      }
+      safe.$geoip_disable = true;
+      return {event: event.event, properties: safe, timestamp: event.timestamp, uuid: event.uuid};
+    }
+    if (!['$pageview', 'whatsapp_clicked', 'form_submitted'].includes(event.event)) return null;
     const p = event.properties || {};
     const safe = { site, site_slug: siteSlug, '$current_url': location.origin + pagePath(), '$pathname': pagePath(), '$host': site, '$geoip_disable': true };
     for (const k of ['distinct_id','$session_id','$window_id','$device_id','$insert_id','$lib','$lib_version','$browser','$device_type','$os']) {
@@ -39,7 +78,7 @@
   function init() {
     if (!isLive || consent !== 'yes') return;
     if (initialized) {
-      try { window.posthog?.opt_in_capturing?.(); } catch (_) {}
+      try { window.posthog?.opt_in_capturing?.(); if (replaySafeLocation()) { window.posthog?.set_config?.({disable_session_recording:false}); window.posthog?.startSessionRecording?.(); } } catch (_) {}
       return;
     }
     if (window.posthog && window.posthog.__loaded) return; // avoid any duplicate project init
@@ -72,8 +111,20 @@
       defaults: '2026-05-30', person_profiles: 'identified_only',
       capture_pageview: false, capture_pageleave: false,
       autocapture: false, capture_dead_clicks: false, capture_exceptions: false,
-      capture_heatmaps: false, capture_performance: false, disable_session_recording: true,
-      disable_surveys: true, advanced_disable_flags: true, logs: { captureConsoleLogs: false },
+      capture_heatmaps: false, capture_performance: false,
+      disable_session_recording: !replaySafeLocation(), enable_recording_console_log: false,
+      session_recording: {
+        maskAllInputs: true,
+        maskInputFn: text => '*'.repeat(String(text || '').length),
+        selectMaskingFn: () => 'masked',
+        maskTextSelector: 'body, body *',
+        maskTextFn: redactText,
+        maskAttributeFn: maskAttribute,
+        blockSelector: 'form, input[type="file"], [contenteditable], iframe, [data-private], [data-analytics-ignore], [data-replay-private], .ph-no-capture',
+        recordCrossOriginIframes: false, recordBody: false, recordHeaders: false,
+        maskCapturedNetworkRequestFn: () => null
+      },
+      disable_surveys: true, advanced_disable_flags: false, advanced_disable_feature_flags: true, disable_capture_url_hashes: true, logs: { captureConsoleLogs: false },
       cross_subdomain_cookie: false, before_send: sanitizeEvent
     });
     window.posthog.opt_in_capturing?.();
@@ -123,7 +174,7 @@
     consent = value;
     try { localStorage.setItem(storageKey,value); } catch (_) {}
     if (value === 'yes') { try { init(); } catch (_) {} }
-    else if (initialized) { try { window.posthog?.opt_out_capturing?.(); } catch (_) {} }
+    else if (initialized) { try { window.posthog?.stopSessionRecording?.(); window.posthog?.set_config?.({disable_session_recording:true}); window.posthog?.opt_out_capturing?.(); } catch (_) {} }
     if (panel) panel.hidden=true;
     if (preference) preference.textContent='Preferencias de medición';
   }
@@ -138,9 +189,9 @@
     panel=element('aside',null,'tw3-consent-panel');
     panel.setAttribute('aria-label','Preferencias de medición');
     panel.hidden=consent !== null;
-    const msg=element('p','¿Permitís medir visitas y consultas con PostHog? No se envía el contenido del formulario. Podés cambiar tu elección.');
+    const msg=element('p','¿Permitís medir visitas, consultas y grabar cómo se navega el sitio con PostHog para mejorarlo? No se grabarán los datos de tus formularios. Podés cambiar tu elección.');
     const options=element('div',null,'tw3-consent-options');
-    const accept=element('button','Aceptar medición');
+    const accept=element('button','Aceptar medición y grabación');
     const deny=element('button','Rechazar');
     accept.type=deny.type='button';
     accept.disabled=navigator.globalPrivacyControl === true;
