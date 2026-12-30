@@ -57,3 +57,7 @@ Descargadas el 22 de octubre de 2026. Fotografías ilustrativas: no representan 
 ## Guía 10 · Reparación o renovación de techos de chapa
 
 - `blogs/techos-chapa-reparar-o-reemplazar/portada.webp`: imagen original generada con fines ilustrativos; no representa trabajos de Techos Sanabria. WebP 1440 × 810.
+
+## Guía 11 · Comparar presupuestos de reparación
+
+- `blogs/comparar-presupuestos-reparacion-techo/portada.svg`, `alcance.svg` y `costos.svg`: ilustraciones vectoriales originales elaboradas para esta guía. Son comparaciones hipotéticas y no representan obras, clientes ni presupuestos reales. La portada WebP es una rasterización de la ilustración SVG; 1440 × 810. No se incorporan imágenes de terceros.
