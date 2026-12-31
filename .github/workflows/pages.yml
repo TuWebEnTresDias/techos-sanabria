@@ -1,0 +1,55 @@
+name: Publish static site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Configure Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: Prepare approved static files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          git archive --format=tar HEAD -- index.html blogs images CNAME robots.txt sitemap.xml llms.txt llms-full.txt site-analytics.css site-analytics.js style.css script.js site-security.js blog-preview.12d898a645d3ca4a599739be69301c062d643366c1335f0efae4170d336d21ed.css blog-preview.546e121534ce43c64605df9ba63ec3d4a57da02e7f9658f486cd21fb38d82aca.css | tar -xf - -C _site
+          test -z "$(find _site -type l -print -quit)"
+          test -s _site/index.html
+          test -s _site/blogs/index.html
+          test -s _site/sitemap.xml
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: _site
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy Pages
+        id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
